@@ -14,7 +14,7 @@
   "devDependencies": {
     "@kandev/plugin-sdk": "file:../kandev/apps/packages/plugin-sdk",
     "@types/node": "24.3.0",
-    "dependency-cruiser": "18.7.0",
+    "dependency-cruiser": "18.9.1",
     "esbuild": "0.28.1",
     "eslint": "9.39.5",
     "typescript": "5.9.3",
