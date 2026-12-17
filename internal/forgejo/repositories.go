@@ -188,23 +188,31 @@ func (r *Repositories) ResolveAttached(ctx context.Context, action pluginsdk.Ver
 		return sourcecontrol.Repository{}, errors.New("forgejo: verified action context has no repository")
 	}
 
-	var match *pluginsdk.Repository
-	err = eachHostRepository(ctx, host, action.WorkspaceID, func(repository pluginsdk.Repository) bool {
-		if repository.ID == wanted {
-			match = &repository
-		}
-		return match != nil
-	})
+	match, found, err := findHostRepository(ctx, host, action.WorkspaceID, wanted)
 	if err != nil {
 		return sourcecontrol.Repository{}, err
 	}
-	if match == nil {
+	if !found {
 		return sourcecontrol.Repository{}, fmt.Errorf("forgejo: repository %s is not attached to workspace %s", wanted, action.WorkspaceID)
 	}
 	if match.ProviderID != "" && match.ProviderID != r.providerID {
 		return sourcecontrol.Repository{}, fmt.Errorf("forgejo: repository %s is not a %s repository", wanted, r.providerID)
 	}
-	return r.resolveHostRepository(ctx, client, *match)
+	return r.resolveHostRepository(ctx, client, match)
+}
+
+// findHostRepository looks up one Kandev repository of a workspace by its id,
+// reading no page past the one that holds it.
+func findHostRepository(ctx context.Context, host pluginsdk.Host, workspaceID, id string) (pluginsdk.Repository, bool, error) {
+	var match pluginsdk.Repository
+	found := false
+	err := eachHostRepository(ctx, host, workspaceID, func(repository pluginsdk.Repository) bool {
+		if repository.ID == id {
+			match, found = repository, true
+		}
+		return found
+	})
+	return match, found, err
 }
 
 // eachHostRepository walks every page of a workspace's Kandev repositories,

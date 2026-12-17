@@ -276,3 +276,35 @@ func TestResolveAttachedPropagatesHostErrors(t *testing.T) {
 	})
 	require.ErrorContains(t, err, "list workspace repositories")
 }
+
+func TestFindHostRepositoryStopsAtTheMatchOnALaterPage(t *testing.T) {
+	t.Parallel()
+	host := newFakeHost(nil)
+	host.repoPage = 2
+	for _, id := range []string{"a", "b", "c", "d", "e"} {
+		host.repos["workspace-1"] = append(host.repos["workspace-1"], pluginsdk.Repository{ID: id, Name: "repo-" + id})
+	}
+	found, ok, err := findHostRepository(context.Background(), host, "workspace-1", "c")
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Equal(t, "repo-c", found.Name)
+	require.Equal(t, 2, host.listCalls, "the walk stops on the page holding the match")
+}
+
+func TestFindHostRepositoryReportsAMissingRepository(t *testing.T) {
+	t.Parallel()
+	host := newFakeHost(nil)
+	host.repos["workspace-1"] = []pluginsdk.Repository{{ID: "a"}}
+	host.repos["workspace-2"] = []pluginsdk.Repository{{ID: "b"}}
+	_, ok, err := findHostRepository(context.Background(), host, "workspace-1", "b")
+	require.NoError(t, err)
+	require.False(t, ok, "another workspace's repository is not found")
+}
+
+func TestFindHostRepositoryReportsAHostFailure(t *testing.T) {
+	t.Parallel()
+	host := newFakeHost(nil)
+	host.repoErr = errors.New("host unavailable")
+	_, _, err := findHostRepository(context.Background(), host, "workspace-1", "a")
+	require.ErrorContains(t, err, "host unavailable")
+}
