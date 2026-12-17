@@ -17,6 +17,7 @@ import (
 type reviewRig struct {
 	host    *fakeHost
 	reviews *fakeReviews
+	repos   *fakeDirectory
 	poller  *Poller
 	store   *Store
 	watch   Watch
@@ -36,13 +37,14 @@ func newReviewRig(t *testing.T) *reviewRig {
 func rigOver(t *testing.T, host *fakeHost, provided pluginsdk.Host) *reviewRig {
 	t.Helper()
 	reviews := newFakeReviews()
+	repos := newFakeDirectory()
 	store := NewStore(func() pluginsdk.Host { return provided })
 	store.now = newTestStore(host).now
-	poller := NewPoller(store, func() pluginsdk.Host { return provided }, newFakeIssues(), nil).WithReviews(reviews)
+	poller := NewPoller(store, func() pluginsdk.Host { return provided }, newFakeIssues(), nil).WithReviews(reviews).WithRepositories(repos)
 	poller.now = store.now
 	saved, err := store.Put(context.Background(), sampleReviewWatch("ws-1"))
 	require.NoError(t, err)
-	return &reviewRig{host: host, reviews: reviews, poller: poller, store: store, watch: saved}
+	return &reviewRig{host: host, reviews: reviews, repos: repos, poller: poller, store: store, watch: saved}
 }
 
 func (r *reviewRig) run(t *testing.T) Result {

@@ -30,10 +30,12 @@ type Poller struct {
 	hosts   kandev.Provider
 	issues  IssueSource
 	reviews ReviewSource
-	gate    WorkspaceGate
-	tick    time.Duration
-	now     func() time.Time
-	logf    func(format string, args ...any)
+	// repositories finds the workspace repository a pull request belongs to.
+	repositories RepositoryDirectory
+	gate         WorkspaceGate
+	tick         time.Duration
+	now          func() time.Time
+	logf         func(format string, args ...any)
 
 	mu      sync.Mutex
 	cancel  context.CancelFunc
@@ -177,8 +179,11 @@ type Result struct {
 	// pass that follows discovery.
 	Drafts       int `json:"drafts,omitempty"`
 	SkippedForks int `json:"skipped_forks,omitempty"`
-	Archived     int `json:"archived,omitempty"`
-	Completed    int `json:"completed,omitempty"`
+	// Unattached counts tasks filed with no repository: none in the workspace
+	// matched the pull request's and the watch names none of its own.
+	Unattached int `json:"unattached,omitempty"`
+	Archived   int `json:"archived,omitempty"`
+	Completed  int `json:"completed,omitempty"`
 	// CleanupNote says why tasks were completed rather than archived.
 	CleanupNote string `json:"cleanup_note,omitempty"`
 }

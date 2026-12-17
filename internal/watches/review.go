@@ -30,6 +30,9 @@ type PullDetail struct {
 	Author     string
 	HeadBranch string
 	BaseBranch string
+	// BaseRepoID is the instance's id of the repository the pull request
+	// targets, zero when the instance did not say.
+	BaseRepoID int64
 	Open       bool
 	Draft      bool
 	// Fork is true when the head lives in another repository, and also when the
@@ -95,13 +98,13 @@ func (p *Poller) pollReviews(ctx context.Context, host pluginsdk.Host, watch Wat
 	if err != nil {
 		failures = append(failures, err.Error())
 	}
-	resolved := &steps{}
+	run := &reviewRun{}
 	for _, candidate := range candidates {
 		if ctx.Err() != nil {
 			return failures
 		}
 		result.Matched++
-		met, backoff := p.fileReview(ctx, host, watch, candidate, resolved, result)
+		met, backoff := p.fileReview(ctx, host, watch, candidate, run, result)
 		failures = append(failures, met...)
 		if backoff {
 			break
@@ -110,10 +113,17 @@ func (p *Poller) pollReviews(ctx context.Context, host pluginsdk.Host, watch Wat
 	return append(failures, p.cleanup(ctx, host, watch, result)...)
 }
 
+// reviewRun is what one review poll resolves once and reuses for every pull
+// request: the workflow's steps and the workspace's repositories.
+type reviewRun struct {
+	steps steps
+	repos workspaceRepos
+}
+
 // fileReview creates the task for one pull request awaiting review, unless the
 // ledger has it, the budget is full, or its detail rules it out. backoff is
 // true when the instance refused in a way that should stop the batch.
-func (p *Poller) fileReview(ctx context.Context, host pluginsdk.Host, watch Watch, candidate PullRequest, resolved *steps, result *Result) (failures []string, backoff bool) {
+func (p *Poller) fileReview(ctx context.Context, host pluginsdk.Host, watch Watch, candidate PullRequest, run *reviewRun, result *Result) (failures []string, backoff bool) {
 	if _, seen, err := p.store.Seen(ctx, watch, candidate.Repo, candidate.Number); err != nil {
 		return []string{pullFailure(candidate, err)}, false
 	} else if seen {
@@ -134,14 +144,15 @@ func (p *Poller) fileReview(ctx context.Context, host pluginsdk.Host, watch Watc
 		}
 		return nil, false
 	}
-	where, ok := p.place(ctx, host, watch, detail, resolved)
+	where, ok := p.place(ctx, host, watch, detail, &run.steps)
 	if !ok {
 		result.SkippedForks++
 		return nil, false
 	}
-	taskID, err := p.createReviewTask(ctx, host, watch, candidate, detail, where)
+	repositoryID, failures := p.repositoryFor(ctx, watch, candidate, detail, run, result)
+	taskID, err := p.createReviewTask(ctx, host, watch, candidate, detail, where, repositoryID)
 	if err != nil {
-		return []string{pullFailure(candidate, err)}, false
+		return append(failures, pullFailure(candidate, err)), false
 	}
 	if err := p.store.Record(ctx, watch, candidate.Repo, candidate.Number, detail.URL, taskID); err != nil {
 		failures = append(failures, fmt.Sprintf(

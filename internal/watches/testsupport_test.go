@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -427,4 +428,36 @@ func sampleReviewWatch(workspaceID string) Watch {
 	watch.Labels = nil
 	watch.RepositoryID = "repo-1"
 	return watch
+}
+
+// fakeDirectory is a scripted RepositoryDirectory.
+type fakeDirectory struct {
+	mu           sync.Mutex
+	repositories map[string][]WorkspaceRepository
+	err          error
+	calls        int
+}
+
+func newFakeDirectory() *fakeDirectory {
+	return &fakeDirectory{repositories: map[string][]WorkspaceRepository{}}
+}
+
+// add scripts one Kandev repository in workspaceID for "owner/name", keeping
+// its case as written.
+func (f *fakeDirectory) add(workspaceID, id, repo string, providerRepositoryID int64) {
+	owner, name, _ := strings.Cut(repo, "/")
+	ref := scm.RepoRef{Owner: owner, Name: name}
+	f.repositories[workspaceID] = append(f.repositories[workspaceID], WorkspaceRepository{
+		ID: id, ProviderRepositoryID: providerRepositoryID, Repo: ref,
+	})
+}
+
+func (f *fakeDirectory) WorkspaceRepositories(_ context.Context, workspaceID string) ([]WorkspaceRepository, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls++
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.repositories[workspaceID], nil
 }

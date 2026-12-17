@@ -42,7 +42,7 @@ func interpolate(template string, repo scm.RepoRef, number int64, detail PullDet
 }
 
 // createReviewTask turns one pull request into one task.
-func (p *Poller) createReviewTask(ctx context.Context, host pluginsdk.Host, watch Watch, candidate PullRequest, detail PullDetail, where placement) (string, error) {
+func (p *Poller) createReviewTask(ctx context.Context, host pluginsdk.Host, watch Watch, candidate PullRequest, detail PullDetail, where placement, repositoryID string) (string, error) {
 	template := watch.Prompt
 	if template == "" {
 		template = DefaultReviewPrompt
@@ -57,8 +57,8 @@ func (p *Poller) createReviewTask(ctx context.Context, host pluginsdk.Host, watc
 		StartAgent:     where.startAgent,
 		Metadata:       reviewMetadata(watch, candidate, detail),
 	}
-	if watch.RepositoryID != "" {
-		input.Repositories = []pluginsdk.PluginTaskRepository{reviewRepository(watch, candidate, detail, where)}
+	if repositoryID != "" {
+		input.Repositories = []pluginsdk.PluginTaskRepository{reviewRepository(repositoryID, watch, candidate, detail, where)}
 	}
 	if launch := profileLaunch(watch); launch != nil {
 		input.Launch = launch
@@ -89,11 +89,11 @@ func reviewMetadata(watch Watch, candidate PullRequest, detail PullDetail) map[s
 	return metadata
 }
 
-// reviewRepository attaches the watch's repository at the pull request's base,
-// falling back to the watch's own base branch, and checks out the head only
-// when the placement allows it.
-func reviewRepository(watch Watch, candidate PullRequest, detail PullDetail, where placement) pluginsdk.PluginTaskRepository {
-	attached := pluginsdk.PluginTaskRepository{RepositoryID: watch.RepositoryID}
+// reviewRepository attaches repositoryID at the pull request's base, falling
+// back to the watch's own base branch, and checks out the head only when the
+// placement allows it.
+func reviewRepository(repositoryID string, watch Watch, candidate PullRequest, detail PullDetail, where placement) pluginsdk.PluginTaskRepository {
+	attached := pluginsdk.PluginTaskRepository{RepositoryID: repositoryID}
 	base := detail.BaseBranch
 	if base == "" {
 		base = watch.BaseBranch
