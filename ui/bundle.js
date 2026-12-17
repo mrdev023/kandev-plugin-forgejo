@@ -1672,10 +1672,7 @@ function summarize(result) {
   const parts = [`${result.created ?? 0} created`];
   if (result.duplicates) parts.push(`${result.duplicates} already tracked`);
   if (result.throttled) parts.push(`${result.throttled} held back by the task limit`);
-  if (result.drafts) parts.push(`${result.drafts} draft(s) left out`);
-  if (result.skipped_forks) {
-    parts.push(`${result.skipped_forks} from a fork left out (no safe column to put them in)`);
-  }
+  parts.push(...reviewParts(result));
   const retired = (result.archived ?? 0) + (result.completed ?? 0);
   if (retired) {
     parts.push(
@@ -1683,6 +1680,17 @@ function summarize(result) {
     );
   }
   return `${result.matched ?? 0} matched \u2014 ${parts.join(", ")}.`;
+}
+function reviewParts(result) {
+  const parts = [];
+  if (result.drafts) parts.push(`${result.drafts} draft(s) left out`);
+  if (result.skipped_forks) {
+    parts.push(`${result.skipped_forks} from a fork left out (no safe column to put them in)`);
+  }
+  if (result.unattached) {
+    parts.push(`${result.unattached} filed without a repository (none in this workspace matches)`);
+  }
+  return parts;
 }
 function summarizeCleanup(result) {
   const archived = result.archived ?? 0;

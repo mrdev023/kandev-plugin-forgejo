@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Review watch tasks attach their pull request's repository** ([#42](https://github.com/runoverlabs/kandev-plugin-forgejo/issues/42)):
+  a review watch's task now attaches the workspace repository its pull request
+  belongs to, with the head branch checked out and the pull request linked, so
+  the agent's `pr` and `ci` tools work on it. Before, only a `repository_id` set
+  on the watch was attached, which the watch form never sets: tasks filed from a
+  watch created in the UI had no repository. A watch's own `repository_id` is
+  now the fallback when no workspace repository matches, and a run reports how
+  many tasks it filed without one. No capability changes.
+
 ## 0.5.1
 
 A patch release: HTTP instances can be registered as repositories on Kandev

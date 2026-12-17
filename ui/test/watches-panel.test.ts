@@ -416,12 +416,12 @@ describe("review watches", () => {
     );
   });
 
-  it("summarizes drafts, forks and retirements from a run", async () => {
+  it("summarizes drafts, forks, unattached tasks and retirements from a run", async () => {
     const made = makeHost({}, [reviewRow]);
     made.host.api.invokeAction.mockImplementation(async (key: string) => {
       if (key === "watches.list") return { watches: [reviewRow] };
       if (key === "watches.run") {
-        return { result: { matched: 5, created: 1, drafts: 2, skipped_forks: 1, archived: 1, completed: 0 } };
+        return { result: { matched: 5, created: 1, drafts: 2, skipped_forks: 1, unattached: 1, archived: 1, completed: 0 } };
       }
       return {};
     });
@@ -432,6 +432,7 @@ describe("review watches", () => {
     const text = textOf(made.render({ workspaceId: "workspace-1" }, "review"));
     expect(text).toContain("2 draft(s) left out");
     expect(text).toContain("1 from a fork left out");
+    expect(text).toContain("1 filed without a repository (none in this workspace matches)");
     expect(text).toContain("1 archived, 0 completed");
   });
 });

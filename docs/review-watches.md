@@ -40,10 +40,22 @@ placeholders are filled with text and never evaluated; anything else in braces i
 left as written. The default prompt names the pull request and the three-dot diff
 commands, and tells the agent not to review outside the diff.
 
-For a pull request from the same repository the task attaches the repository
-with the head branch checked out. The branch name is checked first: a name that
+The task attaches the workspace's Kandev repository for the pull request's
+repository, so one watch with no repository filter serves every repository the
+workspace holds. The repository is found among the workspace's repositories on
+this instance, by the instance's repository id where Kandev recorded one and
+otherwise by `owner/name`, ignoring case. Nothing is configured on the watch;
+add the repository to the workspace and its pull requests get it. A watch
+created through the API with a `repository_id` attaches that repository when
+none matches. Otherwise the task is filed without a repository, the agent's
+`pr` and `ci` tools cannot act on it, and the run reports it as filed without a
+repository.
+
+For a pull request from the same repository the head branch is checked out and
+the pull request is linked. The branch name is checked first: a name that
 starts with a dash, contains `..`, whitespace or control characters, or ends in
-`.lock` gets a task with no checkout rather than a failed watch.
+`.lock` gets a task with no checkout rather than a failed watch. A fork's task
+gets the repository at its base branch, with no checkout.
 
 The task's metadata records the repository, pull request number and link, the
 watch, the author, both branches and, for a fork, `forgejo_fork`.
