@@ -186,6 +186,25 @@ func TestPullDetailMapsBranchesAndAuthor(t *testing.T) {
 	}, detail)
 }
 
+// The base repository's id is how the poller finds the Kandev repository,
+// whether the instance sends it as repo_id or only on the embedded repository.
+func TestPullDetailReadsTheBaseRepositoryID(t *testing.T) {
+	t.Parallel()
+	for name, base := range map[string]map[string]any{
+		"repo_id":  {"ref": "main", "repo_id": 41, "repo": map[string]any{"full_name": "acme/web"}},
+		"embedded": {"ref": "main", "repo": map[string]any{"id": 41, "full_name": "acme/web"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			api := newAPIServer(t)
+			api.Handle(http.MethodGet, "/api/v1/repos/acme/web/pulls/7", http.StatusOK, pullBody(map[string]any{"base": base}))
+			detail, err := newReviewSource(t, api).PullDetail(context.Background(), scm.RepoRef{Owner: "acme", Name: "web"}, 7, watches.ReviewScopeUserAndTeams)
+			require.NoError(t, err)
+			require.Equal(t, int64(41), detail.BaseRepoID)
+		})
+	}
+}
+
 func TestPullDetailFlagsDraftsByFieldAndByTitle(t *testing.T) {
 	t.Parallel()
 	for name, overrides := range map[string]map[string]any{

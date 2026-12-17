@@ -35,7 +35,8 @@ func NewRuntime() *Runtime {
 
 	watchStore := watches.NewStore(hosts)
 	watchPoller := watches.NewPoller(watchStore, hosts, forgejo.NewIssueSource(connection), switches.Enabled).
-		WithReviews(forgejo.NewReviewSource(connection))
+		WithReviews(forgejo.NewReviewSource(connection)).
+		WithRepositories(repositories)
 	engine := newAutomationEngine(hosts, switches, audit, source)
 
 	runtime.switches = switches

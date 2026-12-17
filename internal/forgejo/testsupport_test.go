@@ -3,6 +3,7 @@ package forgejo
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"sync"
 	"testing"
 
@@ -28,6 +29,8 @@ type fakeHost struct {
 	repoErr   error
 	stateErr  error
 	listCalls int
+	// repoPage, when set, pages the repository list by that many.
+	repoPage int
 }
 
 func newFakeHost(config map[string]any) *fakeHost {
@@ -139,14 +142,24 @@ type fakeRepositories struct {
 	host *fakeHost
 }
 
-func (r fakeRepositories) List(_ context.Context, workspaceID string, _ pluginsdk.Page) ([]pluginsdk.Repository, *pluginsdk.PageInfo, error) {
+func (r fakeRepositories) List(_ context.Context, workspaceID string, page pluginsdk.Page) ([]pluginsdk.Repository, *pluginsdk.PageInfo, error) {
 	r.host.mu.Lock()
 	defer r.host.mu.Unlock()
 	r.host.listCalls++
 	if r.host.repoErr != nil {
 		return nil, nil, r.host.repoErr
 	}
-	return r.host.repos[workspaceID], &pluginsdk.PageInfo{}, nil
+	all := r.host.repos[workspaceID]
+	if r.host.repoPage <= 0 {
+		return all, &pluginsdk.PageInfo{}, nil
+	}
+	start, _ := strconv.Atoi(page.Cursor)
+	end := min(start+r.host.repoPage, len(all))
+	info := &pluginsdk.PageInfo{HasMore: end < len(all)}
+	if info.HasMore {
+		info.NextCursor = strconv.Itoa(end)
+	}
+	return all[start:end], info, nil
 }
 
 // apiServer is the scripted instance most tests run against.

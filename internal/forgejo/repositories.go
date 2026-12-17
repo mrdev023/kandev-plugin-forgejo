@@ -188,30 +188,47 @@ func (r *Repositories) ResolveAttached(ctx context.Context, action pluginsdk.Ver
 		return sourcecontrol.Repository{}, errors.New("forgejo: verified action context has no repository")
 	}
 
+	var match *pluginsdk.Repository
+	err = eachHostRepository(ctx, host, action.WorkspaceID, func(repository pluginsdk.Repository) bool {
+		if repository.ID == wanted {
+			match = &repository
+		}
+		return match != nil
+	})
+	if err != nil {
+		return sourcecontrol.Repository{}, err
+	}
+	if match == nil {
+		return sourcecontrol.Repository{}, fmt.Errorf("forgejo: repository %s is not attached to workspace %s", wanted, action.WorkspaceID)
+	}
+	if match.ProviderID != "" && match.ProviderID != r.providerID {
+		return sourcecontrol.Repository{}, fmt.Errorf("forgejo: repository %s is not a %s repository", wanted, r.providerID)
+	}
+	return r.resolveHostRepository(ctx, client, *match)
+}
+
+// eachHostRepository walks every page of a workspace's Kandev repositories,
+// stopping early when visit returns true.
+func eachHostRepository(ctx context.Context, host pluginsdk.Host, workspaceID string, visit func(pluginsdk.Repository) bool) error {
 	cursor := ""
 	for {
 		if err := ctx.Err(); err != nil {
-			return sourcecontrol.Repository{}, err
+			return err
 		}
-		repositories, pageInfo, err := host.Repositories().List(ctx, action.WorkspaceID, pluginsdk.Page{Limit: 100, Cursor: cursor})
+		repositories, pageInfo, err := host.Repositories().List(ctx, workspaceID, pluginsdk.Page{Limit: 100, Cursor: cursor})
 		if err != nil {
-			return sourcecontrol.Repository{}, fmt.Errorf("forgejo: list workspace repositories: %w", err)
+			return fmt.Errorf("forgejo: list workspace repositories: %w", err)
 		}
 		for _, repository := range repositories {
-			if repository.ID != wanted {
-				continue
+			if visit(repository) {
+				return nil
 			}
-			if repository.ProviderID != "" && repository.ProviderID != r.providerID {
-				return sourcecontrol.Repository{}, fmt.Errorf("forgejo: repository %s is not a %s repository", wanted, r.providerID)
-			}
-			return r.resolveHostRepository(ctx, client, repository)
 		}
 		if pageInfo == nil || !pageInfo.HasMore || strings.TrimSpace(pageInfo.NextCursor) == "" {
-			break
+			return nil
 		}
 		cursor = pageInfo.NextCursor
 	}
-	return sourcecontrol.Repository{}, fmt.Errorf("forgejo: repository %s is not attached to workspace %s", wanted, action.WorkspaceID)
 }
 
 // resolveHostRepository converts a Kandev repository record into a provider

@@ -128,6 +128,7 @@ func (s *ReviewSource) PullDetail(ctx context.Context, repo scm.RepoRef, number 
 		Author:     pull.User.Login,
 		HeadBranch: pull.Head.Ref,
 		BaseBranch: pull.Base.Ref,
+		BaseRepoID: branchRepoID(pull.Base),
 		Open:       pull.State == "open" && !pull.Merged,
 		Draft:      pull.Draft || hasWIPPrefix(pull.Title),
 		Fork:       isFork(pull),
