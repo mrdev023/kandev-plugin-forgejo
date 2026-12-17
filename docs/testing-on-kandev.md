@@ -20,7 +20,7 @@ tests, which talk only to Forgejo:
 | `Workflows().List` / `.ListSteps` | The watch form's column picker | `api_read:workflows` |
 | `AgentProfiles().List` | The watch form's agent picker | `api_read:agent_profiles` |
 | `ExecutorProfiles().List` | The watch form's executor picker | `api_read:executor_profiles` |
-| `Repositories().List` | The attached-repository resolver | `api_read:repositories` |
+| `Repositories().List` | The attached-repository resolver, review watches finding a pull request's repository | `api_read:repositories` |
 | `Messages().Send` | Pull request automation prompting a task's agent | `api_write:messages` |
 | `Sessions().List` | Pull request automation choosing a session, and holding back on a fork's never-started one | `api_read:sessions` |
 | `OnEvent` (`turn.completed`, `task_session.state_changed`) | Pull request automation noticing a turn that ended without an outcome | `events` |
